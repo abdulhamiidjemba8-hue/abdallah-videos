@@ -1,0 +1,101 @@
+name: Build Abdalla Videos APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "libs/**"
+      - "logo.png"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "capacitor.config.json"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: abdalla-videos-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check required app file
+        run: |
+          if [ ! -f index.html ]; then
+            echo "ERROR: index.html was not found in the repository root."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Capacitor and prepare app
+        run: |
+          npm init -y
+          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @ffmpeg/ffmpeg@0.12.10 @ffmpeg/core@0.12.10
+
+          mkdir -p www/libs/ffmpeg www/libs/ffmpeg-core
+          cp -R node_modules/@ffmpeg/ffmpeg/dist/esm/. www/libs/ffmpeg/
+          cp node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.js www/libs/ffmpeg-core/
+          cp node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm www/libs/ffmpeg-core/
+
+          mkdir -p www
+          cp index.html www/index.html
+
+          for file in logo.png manifest.webmanifest sw.js; do
+            if [ -f "$file" ]; then
+              cp "$file" www/
+            fi
+          done
+
+          if [ ! -f capacitor.config.json ]; then
+            cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.ihsaantech.abdallavideos",
+            "appName": "Abdalla Videos",
+            "webDir": "www"
+          }
+          EOF
+          fi
+
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Abdalla-Videos-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
