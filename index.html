@@ -168,7 +168,7 @@ async function exportVideo(){
       const platform2=$('platformSelect').value, quality2=$('qualitySelect').value;
       const dim2=platform2==='tiktok'?({low:[360,640],medium:[480,854],high:[720,1280]}[quality2]):({low:[640,360],medium:[854,480],high:[1280,720]}[quality2]);
       await downloadVideo(blob,`Abdalla-Videos-${platform2}-${dim2[0]}x${dim2[1]}.mp4`);
-      $('status').textContent=`MP4 ready: ${platform2} · ${dim2[0]}×${dim2[1]} · H.264 + AAC. Check Downloads.`;
+      // downloadVideo already set status: Shared / Saved to Documents / Downloaded
       return;
     }
     $('status').textContent='Preparing YouTube/TikTok MP4… Keep this page open and connected to the internet.';
@@ -210,7 +210,7 @@ async function exportVideo(){
     try{await ff.deleteFile(inputName);await ff.deleteFile('abdalla-output.mp4')}catch(e){}
     if(!mp4.size)throw new Error('MP4 conversion produced an empty file.');
     await downloadVideo(mp4,`Abdalla-Videos-${platform}-${outW}x${outH}.mp4`);
-    $('status').textContent=`MP4 ready: ${platform==='tiktok'?'TikTok vertical':'YouTube widescreen'} · ${outW}×${outH} · H.264 + AAC. Check Downloads.`;
+    // downloadVideo already set status
    }catch(err){
     console.error(err);
     $('status').textContent='MP4 export failed: '+(err.message||'Please connect to the internet and try again.');
