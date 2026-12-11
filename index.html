@@ -141,9 +141,10 @@ async function exportVideo(){
      setTimeout(()=>URL.revokeObjectURL(url),60000);
     }
     if(!sourceMime.includes('webm')&&!sourceMime.includes('mp4'))throw new Error('The browser returned an unsupported format: '+sourceMime);
+    if(sourceMime.includes('mp4')&&!window.abdallaFFmpeg){ /* still convert to ensure H.264 + AAC for WhatsApp */ }
     $('status').textContent='Preparing YouTube/TikTok MP4… Keep this page open and connected to the internet.';
     let FFmpegMod=null;
-    try{ FFmpegMod=await import('./libs/ffmpeg/index.js'); }catch(e){ console.warn('FFmpeg files missing, using direct save',e); downloadVideo(blob, `Abdalla-Videos-${$('platformSelect').value}.${sourceMime.includes('mp4')?'mp4':'webm'}`); $('status').textContent='MP4 engine not found in app, saved video directly. Check Downloads.'; return; }
+    try{ FFmpegMod=await import('./libs/ffmpeg/index.js'); }catch(e){ throw new Error('MP4 engine not found. Add libs/ffmpeg/ folder to app. WebM is blocked - MP4 only.'); }
     const {FFmpeg}=FFmpegMod;
     if(!window.abdallaFFmpeg || !window.abdallaFFmpeg.loaded){
      $('status').textContent='Loading MP4 conversion engine from app files…';
@@ -163,7 +164,8 @@ async function exportVideo(){
     const [outW,outH]=dimensions;
     // Render to the actual selected aspect ratio before recording, especially for TikTok portrait.
     canvas.width=outW;canvas.height=outH;drawFrame(items[current]);
-    const inputName=sourceMime.includes('mp4')?'abdalla-input.mp4':'abdalla-input.webm';
+    const inputName='abdalla-input.'+(sourceMime.includes('mp4')?'mp4':'webm');
+    // Input can be webm, OUTPUT is always mp4 - WhatsApp safe
     try{await ff.deleteFile(inputName)}catch(e){}
     try{await ff.deleteFile('abdalla-output.mp4')}catch(e){}
     await ff.writeFile(inputName,new Uint8Array(await blob.arrayBuffer()));
