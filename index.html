@@ -66,15 +66,23 @@ function drawTextOverlay(){const w=canvas.width,h=canvas.height,portrait=h>w;con
 function drawFrame(item=items[current]){const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#101b2b';ctx.fillRect(0,0,w,h);if(item){if(item.type==='image'&&item.el.complete){let im=item.el,scale=Math.min(w/im.width,h/im.height),dw=im.width*scale,dh=im.height*scale;ctx.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh)}else if(item.type==='video'){try{let v=item.el;if(v.readyState>=2){let scale=Math.min(w/v.videoWidth,h/v.videoHeight),dw=v.videoWidth*scale,dh=v.videoHeight*scale;ctx.drawImage(v,(w-dw)/2,(h-dh)/2,dw,dh)}else placeholder('Loading video…')}catch(e){placeholder('Video preview')}}else placeholder('♫  '+item.name)}else placeholder('Add media to begin');if(fadeOpacity>0){ctx.save();ctx.globalAlpha=fadeOpacity;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.restore()}drawTextOverlay()}
 function placeholder(t){const w=canvas.width,h=canvas.height;ctx.fillStyle='#d8e2ef';ctx.textAlign='center';ctx.font=`bold ${Math.max(20,Math.round(w*.028))}px system-ui`;ctx.fillText(t,w/2,h/2,Math.max(100,w-40));ctx.textAlign='left'}
 function stop(){playing=false;clearTimeout(timer);if(raf)cancelAnimationFrame(raf);items.forEach(x=>{if(x.el&&x.type==='video'){x.el.pause();x.el.currentTime=0}if(x.type==='audio'&&x.el)x.el.pause()});$('playBtn').textContent='▶ Play';$('progress').style.width='0%';elapsed=0;$('clock').textContent='00:00';drawFrame()}
-function play(){if(!items.length){openMediaPicker();return}if(playing){stop();return}playing=true;$('playBtn').textContent='Ⅱ Pause';startAt=performance.now()-elapsed*1000;runPlayback()}
+function play(){if(!items.length){openMediaPicker();return}if(playing){stop();return}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();playing=true;$('playBtn').textContent='Ⅱ Pause';startAt=performance.now()-elapsed*1000;runPlayback()}
 function findAt(t){let pos=0;for(let i=0;i<items.length;i++){let d=duration(items[i]);if(t<pos+d)return {i,local:t-pos};pos+=d}return {i:items.length-1,local:duration(items[items.length-1])}}
 function runPlayback(){if(!playing)return;let t=(performance.now()-startAt)/1000;if(t>=total()){stop();return}let found=findAt(t);if(found.i!==current){current=found.i;renderList()}let it=items[current];let remain=duration(it)-found.local;fadeOpacity=Math.max(0,1-Math.min(found.local/.45,remain/.45,1));if(it.type==='video'){if(it.el.paused){it.el.muted=it.muted;it.el.currentTime=Math.min(found.local,it.el.duration||found.local);it.el.play().catch(()=>{})} }else if(it.type==='audio'){if(it.el.paused){it.el.currentTime=Math.min(found.local,it.el.duration||found.local);it.el.play().catch(()=>{})}}else if(it.el.pause)it.el.pause();drawFrame(it);elapsed=t;$('clock').textContent=fmt(t);$('progress').style.width=(t/total()*100)+'%';raf=requestAnimationFrame(runPlayback)}
 $('playBtn').onclick=()=>{if(playing){playing=false;items.forEach(x=>x.el&&x.el.pause&&x.el.pause());$('playBtn').textContent='▶ Play';return}play()};
 $('stopBtn').onclick=stop;
-$('muteBtn').onclick=()=>{if(!items[current]||items[current].type!=='video')return;items[current].muted=!items[current].muted;items[current].el.muted=false;if(items[current].audioGain)items[current].audioGain.gain.value=items[current].muted?0:1;selectClip(current)};
+$('muteBtn').onclick=()=>{if(!items[current]||items[current].type!=='video')return;items[current].muted=!items[current].muted;items[current].el.muted=items[current].muted;if(items[current].audioGain)items[current].audioGain.gain.value=items[current].muted?0:1;selectClip(current)};
 function openMediaPicker(){const picker=$('files');picker.value='';try{if(typeof picker.showPicker==='function'){picker.showPicker();return}picker.click()}catch(err){try{picker.click()}catch(fallbackError){console.error('Media picker could not open:',err,fallbackError);$('status').textContent='Could not open the media picker. Update Android System WebView and try again.'}}}
 $('addTop').addEventListener('click',openMediaPicker);$('menuAdd').addEventListener('click',openMediaPicker);$('files').addEventListener('change',e=>{const chosen=Array.from(e.target.files||[]);if(chosen.length)addFiles(chosen);e.target.value=''});
 function apply(){ $('badgeText').textContent=$('badgeInput').value||'Abdalla Videos';$('orgText').textContent='🇺🇬 '+($('orgInput').value||'Al Ummah Islamic Daawa Association Uganda');drawFrame()}
+function applyPlatform(){
+  const p=$('platformSelect').value;
+  const isTT=p==='tiktok';
+  $('screen').style.aspectRatio=isTT?'9 / 16':'16 / 9';
+  canvas.width=isTT?480:1280; canvas.height=isTT?854:720;
+  drawFrame(items[current]);
+}
+$('platformSelect').onchange=applyPlatform;
 $('applySettings').onclick=apply;$('menuBadge').onclick=()=>{closeDrawer();$('badgeInput').focus()};
 $('menuLower').onclick=()=>{closeDrawer();let n=prompt('Name', $('nmText').textContent);if(n!==null)$('nmText').textContent=n;let o=prompt('Organization', $('orgText').textContent.replace(/^🇺🇬\s*/,''));if(o!==null)$('orgText').textContent='🇺🇬 '+o;let c=prompt('Contact', $('contactText').textContent);if(c!==null)$('contactText').textContent=c;drawFrame()};
 $('menuHelp').onclick=()=>{closeDrawer();alert('To use: add media, drag clips to reorder, choose YouTube (16:9) or TikTok (9:16), choose Low 360p, Standard 480p or HD 720p, then tap Save MP4. Keep logo.png beside this HTML. MP4 conversion needs internet and enough free memory. Export uses H.264 video and AAC audio.')};
@@ -112,8 +120,7 @@ async function exportVideo(){
   const exportDimensions=selectedPlatform==='tiktok'?({low:[360,640],medium:[480,854],high:[720,1280]}[selectedQuality]):({low:[640,360],medium:[854,480],high:[1280,720]}[selectedQuality]);
   canvas.width=exportDimensions[0];canvas.height=exportDimensions[1];drawFrame(items[0]);
   const canvasStream=canvas.captureStream(30),tracks=[...canvasStream.getVideoTracks()];
-  if(!audioMix||!audioMix.stream.getAudioTracks().length)throw new Error('No audio track is available. Please use an updated Chrome browser and try again.');
-  tracks.push(...audioMix.stream.getAudioTracks());
+  if(audioMix&&audioMix.stream.getAudioTracks().length)tracks.push(...audioMix.stream.getAudioTracks());
   stream=new MediaStream(tracks);
   const chunks=[];
   const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>{try{return MediaRecorder.isTypeSupported(x)}catch(e){return false}})||'';
@@ -135,9 +142,9 @@ async function exportVideo(){
     }
     if(!sourceMime.includes('webm')&&!sourceMime.includes('mp4'))throw new Error('The browser returned an unsupported format: '+sourceMime);
     $('status').textContent='Preparing YouTube/TikTok MP4… Keep this page open and connected to the internet.';
-    // FFmpeg is bundled inside the APK. Avoid CDN imports and Blob workers,
-    // which can fail inside Android WebView / Capacitor.
-    const {FFmpeg}=await import('./libs/ffmpeg/index.js');
+    let FFmpegMod=null;
+    try{ FFmpegMod=await import('./libs/ffmpeg/index.js'); }catch(e){ console.warn('FFmpeg files missing, using direct save',e); downloadVideo(blob, `Abdalla-Videos-${$('platformSelect').value}.${sourceMime.includes('mp4')?'mp4':'webm'}`); $('status').textContent='MP4 engine not found in app, saved video directly. Check Downloads.'; return; }
+    const {FFmpeg}=FFmpegMod;
     if(!window.abdallaFFmpeg || !window.abdallaFFmpeg.loaded){
      $('status').textContent='Loading MP4 conversion engine from app files…';
      const ffmpegInstance=new FFmpeg();
@@ -176,7 +183,7 @@ async function exportVideo(){
     exporting=false;
     if(stream)stream.getTracks().forEach(t=>t.stop());
     pauseAllMedia();
-    canvas.width=1280;canvas.height=720;drawFrame(items[current]);
+    applyPlatform();
    }
   }
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
@@ -210,7 +217,7 @@ async function exportVideo(){
  }catch(err){
   console.error(err);$('status').textContent=err.message||'Could not export this video.';
   alert(err.message||'Could not export this video.');
-  exporting=false;if(stream)stream.getTracks().forEach(t=>t.stop());pauseAllMedia();canvas.width=1280;canvas.height=720;drawFrame(items[current]);
+  exporting=false;if(stream)stream.getTracks().forEach(t=>t.stop());pauseAllMedia();applyPlatform();
  }
 }
 $('menuSave').onclick=$('saveVisible').onclick=exportVideo;
