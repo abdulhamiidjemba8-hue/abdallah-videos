@@ -135,7 +135,28 @@ async function exportVideo(){
     const sourceMime=rec.mimeType||(chunks[0]&&chunks[0].type)||'';
     const blob=new Blob(chunks,{type:sourceMime||'application/octet-stream'});
     if(!blob.size)throw new Error('No video data was recorded.');
-    function downloadVideo(file,filename){
+    async function downloadVideo(file,filename){
+     // 1. BEST for APK: Share sheet -> Save to Downloads / Send to WhatsApp directly
+     try{
+       const shareFile=new File([file],filename,{type:file.type||'video/mp4'});
+       if(navigator.canShare&&navigator.canShare({files:[shareFile]})){
+         await navigator.share({files:[shareFile],title:'Abdalla Videos',text:'My video'});
+         $('status').textContent='Video shared / saved. Choose Downloads or WhatsApp in share menu.';
+         return;
+       }
+     }catch(e){ console.warn('Share cancelled',e); if(String(e).includes('Abort')) return; }
+     // 2. Capacitor APK: Filesystem if plugin exists
+     try{
+       if(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Filesystem){
+         const {Filesystem,Directory}=window.Capacitor.Plugins;
+         const b64=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.readAsDataURL(file)});
+         await Filesystem.writeFile({path:filename,data:b64,directory:Directory.Documents});
+         $('status').textContent='Saved to Documents: '+filename;
+         alert('Saved to Documents / Downloads: '+filename);
+         return;
+       }
+     }catch(e){ console.warn('Filesystem fail',e); }
+     // 3. Browser fallback
      const url=URL.createObjectURL(file),a=document.createElement('a');
      a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
      setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -146,7 +167,7 @@ async function exportVideo(){
     if(sourceMime.includes('mp4')){
       const platform2=$('platformSelect').value, quality2=$('qualitySelect').value;
       const dim2=platform2==='tiktok'?({low:[360,640],medium:[480,854],high:[720,1280]}[quality2]):({low:[640,360],medium:[854,480],high:[1280,720]}[quality2]);
-      downloadVideo(blob,`Abdalla-Videos-${platform2}-${dim2[0]}x${dim2[1]}.mp4`);
+      await downloadVideo(blob,`Abdalla-Videos-${platform2}-${dim2[0]}x${dim2[1]}.mp4`);
       $('status').textContent=`MP4 ready: ${platform2} · ${dim2[0]}×${dim2[1]} · H.264 + AAC. Check Downloads.`;
       return;
     }
@@ -188,7 +209,7 @@ async function exportVideo(){
     const mp4=new Blob([data],{type:'video/mp4'});
     try{await ff.deleteFile(inputName);await ff.deleteFile('abdalla-output.mp4')}catch(e){}
     if(!mp4.size)throw new Error('MP4 conversion produced an empty file.');
-    downloadVideo(mp4,`Abdalla-Videos-${platform}-${outW}x${outH}.mp4`);
+    await downloadVideo(mp4,`Abdalla-Videos-${platform}-${outW}x${outH}.mp4`);
     $('status').textContent=`MP4 ready: ${platform==='tiktok'?'TikTok vertical':'YouTube widescreen'} · ${outW}×${outH} · H.264 + AAC. Check Downloads.`;
    }catch(err){
     console.error(err);
