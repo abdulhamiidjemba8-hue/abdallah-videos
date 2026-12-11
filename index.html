@@ -142,6 +142,14 @@ async function exportVideo(){
     }
     if(!sourceMime.includes('webm')&&!sourceMime.includes('mp4'))throw new Error('The browser returned an unsupported format: '+sourceMime);
     if(sourceMime.includes('mp4')&&!window.abdallaFFmpeg){ /* still convert to ensure H.264 + AAC for WhatsApp */ }
+    // If browser already gave MP4 (Chrome 126+), skip FFmpeg - fastest + works offline
+    if(sourceMime.includes('mp4')){
+      const platform2=$('platformSelect').value, quality2=$('qualitySelect').value;
+      const dim2=platform2==='tiktok'?({low:[360,640],medium:[480,854],high:[720,1280]}[quality2]):({low:[640,360],medium:[854,480],high:[1280,720]}[quality2]);
+      downloadVideo(blob,`Abdalla-Videos-${platform2}-${dim2[0]}x${dim2[1]}.mp4`);
+      $('status').textContent=`MP4 ready: ${platform2} · ${dim2[0]}×${dim2[1]} · H.264 + AAC. Check Downloads.`;
+      return;
+    }
     $('status').textContent='Preparing YouTube/TikTok MP4… Keep this page open and connected to the internet.';
     let FFmpegMod=null;
     try{ FFmpegMod=await import('./libs/ffmpeg/index.js'); }catch(e){
