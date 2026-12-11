@@ -144,7 +144,11 @@ async function exportVideo(){
     if(sourceMime.includes('mp4')&&!window.abdallaFFmpeg){ /* still convert to ensure H.264 + AAC for WhatsApp */ }
     $('status').textContent='Preparing YouTube/TikTok MP4… Keep this page open and connected to the internet.';
     let FFmpegMod=null;
-    try{ FFmpegMod=await import('./libs/ffmpeg/index.js'); }catch(e){ throw new Error('MP4 engine not found. Add libs/ffmpeg/ folder to app. WebM is blocked - MP4 only.'); }
+    try{ FFmpegMod=await import('./libs/ffmpeg/index.js'); }catch(e){
+      console.warn('Local FFmpeg missing, trying CDN...');
+      $('status').textContent='Loading MP4 engine from internet…';
+      FFmpegMod=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/+esm');
+    }
     const {FFmpeg}=FFmpegMod;
     if(!window.abdallaFFmpeg || !window.abdallaFFmpeg.loaded){
      $('status').textContent='Loading MP4 conversion engine from app files…';
@@ -152,8 +156,9 @@ async function exportVideo(){
      ffmpegInstance.on('log',({message})=>{
       if(message) $('status').textContent='Preparing MP4 engine: '+message.slice(0,100);
      });
-     const coreURL=new URL('./libs/ffmpeg-core/ffmpeg-core.js',document.baseURI).href;
-     const wasmURL=new URL('./libs/ffmpeg-core/ffmpeg-core.wasm',document.baseURI).href;
+     let coreURL, wasmURL;
+     try{ await fetch('./libs/ffmpeg-core/ffmpeg-core.js',{method:'HEAD'}); coreURL=new URL('./libs/ffmpeg-core/ffmpeg-core.js',document.baseURI).href; wasmURL=new URL('./libs/ffmpeg-core/ffmpeg-core.wasm',document.baseURI).href; }
+     catch(e){ coreURL='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/ffmpeg-core.js'; wasmURL='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/ffmpeg-core.wasm'; }
      await ffmpegInstance.load({coreURL,wasmURL});
      ffmpegInstance.loaded=true;
      window.abdallaFFmpeg=ffmpegInstance;
