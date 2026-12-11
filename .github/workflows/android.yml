@@ -17,6 +17,7 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -34,23 +35,35 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
       - name: Install Capacitor and prepare app
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
           mkdir -p www
           cp index.html www/index.html
+
           for file in logo.png manifest.webmanifest sw.js; do
-            if [ -f "$file" ]; then cp "$file" www/; fi
+            if [ -f "$file" ]; then
+              cp "$file" www/
+            fi
           done
-          cat > capacitor.config.json <<'EOF'
+
+          if [ ! -f capacitor.config.json ]; then
+            cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.ihsaantech.abdallavideos",
             "appName": "Abdalla Videos",
             "webDir": "www"
           }
           EOF
+          fi
+
           npx cap add android
           npx cap sync android
 
@@ -58,7 +71,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
