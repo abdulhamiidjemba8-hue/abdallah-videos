@@ -1,0 +1,14 @@
+{
+  "name": "Abdalla Videos",
+  "short_name": "Abdalla Videos",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "Mobile video studio for YouTube and TikTok exports",
+  "icons": [
+    {"src":"logo.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"logo.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}
