@@ -592,10 +592,37 @@ async function exportVideo(){
       else console.warn('Share failed; downloading instead:',shareError);
      }
     }
-    const url=URL.createObjectURL(finalBlob),a=document.createElement('a');
-    a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),120000);
-    $('status').textContent=`MP4 ready: ${sizeMB} MB. Check Downloads.`;
+        // APK FIX: WebView cannot download blob: files.
+    // So we keep the file and show a real SAVE button.
+    const url=URL.createObjectURL(finalBlob);
+    $('status').innerHTML = `MP4 ready: ${sizeMB} MB.<br><button id="realSaveBtn" class="primary" style="margin-top:8px;width:100%">⬇ TAP HERE TO SAVE MP4</button><br><small>Tap the button, then choose Save / Files / Downloads. If Share opens, choose WhatsApp / Gallery.</small>`;
+    const saveBtn = $('realSaveBtn');
+    saveBtn.onclick = async ()=>{
+      try{
+        // 1. Try Share first - BEST for APK
+        if(navigator.canShare && navigator.canShare({files:[videoFile]})){
+          await navigator.share({files:[videoFile], title:'Abdalla Videos'});
+          $('status').textContent=`Shared successfully: ${sizeMB} MB`;
+          return;
+        }
+        // 2. Try File Picker - BEST for Chrome on Android 13+
+        if(window.showSaveFilePicker){
+          const handle = await window.showSaveFilePicker({suggestedName:filename, types:[{description:'MP4 Video', accept:{'video/mp4':['.mp4']}}]});
+          const w = await handle.createWritable();
+          await w.write(finalBlob); await w.close();
+          $('status').textContent=`Saved: ${sizeMB} MB`;
+          return;
+        }
+        // 3. Last try - normal download
+        const a=document.createElement('a');
+        a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+        $('status').textContent=`If download did not start, long-press the Share button in your APK and choose Save to Files.`;
+      }catch(e){
+        if(e.name!=='AbortError') $('status').textContent='Save cancelled. Tap TAP HERE TO SAVE again.';
+      }
+    };
+    // Auto-try share once, so you don't need to tap twice
+    saveBtn.click();
    }catch(err){
     console.error(err);$('status').textContent='Export failed: '+(err.message||err);alert(err.message||'Export failed.');
    }finally{
