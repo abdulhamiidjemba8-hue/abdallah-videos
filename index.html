@@ -74,6 +74,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .social{display:flex;gap:7px;flex-wrap:wrap;padding:0 12px 12px}
 .social button{font-size:12px;padding:8px 10px}
 .hidden{display:none!important}
+/* FIX 1: Hide HTML overlay - Canvas already draws it, so don't show twice */
+.screen .social-overlay,
+.screen .badge,
+.screen .lower{
+  display:none !important;
+}
 .fileinput{position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
 .status{font-size:12px;color:#c8d4e4;padding:0 12px 8px;overflow-wrap:anywhere}
 .wide{width:100%}
@@ -94,7 +100,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div class="app">
 <header class="top">
  <button id="openDrawer" aria-label="Open menu">☰</button>
- <div class="brand"><img src="logo.png" alt="Logo" onerror="this.style.display='none'"><div>Abdalla Videos<small>Mobile video studio</small></div></div>
+ <div class="brand"><img src="logo.png" alt="Logo" onerror="this.style.display='none'" crossorigin="anonymous"><div>Abdalla Videos<small>Mobile video studio</small></div></div>
  <button class="primary" id="addTop">＋ Add media</button>
 </header>
 <main>
@@ -104,7 +110,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
  <div class="screen" id="screen">
   <canvas id="stage" width="1280" height="720"></canvas>
   <div class="empty" id="empty"><b>Your preview is ready</b>Add videos, pictures or audio to begin.</div>
-  <div class="badge" id="badge"><img src="logo.png" alt=""><span id="badgeText">Abdalla Videos</span></div>
+  <div class="badge" id="badge"><img src="logo.png" alt="" crossorigin="anonymous"><span id="badgeText">Abdalla Videos</span></div>
   <div class="social-overlay" id="socialOverlay">
    <button id="ytOverlay">▶ YouTube Subscribe</button>
    <button id="ttOverlay">♪ TikTok Follow</button>
@@ -211,7 +217,7 @@ function addFiles(files){
    a.onloadedmetadata=()=>{obj.duration=Math.max(1,a.duration||10);renderList()};
    obj.el=a;
   }else{
-   let im=new Image();im.onload=()=>{if(items[current]===obj)drawFrame(obj)};im.src=url;obj.el=im;
+   let im=new Image();im.crossOrigin="anonymous";im.onload=()=>{if(items[current]===obj)drawFrame(obj)};im.src=url;obj.el=im;
   }
   items.push(obj);
  });
@@ -290,7 +296,15 @@ function drawTextOverlay(){
  const badgeW=Math.min(w-pad*2,ctx.measureText(badgeText).width+Math.round(62*u));
  const badgeH=Math.max(32,Math.round(54*u)),bx=w-pad-badgeW,by=pad;
  ctx.fillStyle='#07101b';ctx.globalAlpha=.88;roundedRect(bx,by,badgeW,badgeH,Math.max(6,Math.round(10*u)));ctx.globalAlpha=1;
- try{if(logo.complete&&logo.naturalWidth)ctx.drawImage(logo,bx+Math.round(8*u),by+Math.round(7*u),Math.round(38*u),Math.round(38*u))}catch(e){}
+try{
+  // Only draw logo if it is safe - same site, blob:, or data:
+  // If logo is from another site, skip it so canvas stays clean
+  const src = logo.src || '';
+  const safe = src.startsWith(location.origin) || src.startsWith('blob:') || src.startsWith('data:') || src === 'logo.png';
+  if(logo.complete && logo.naturalWidth && safe){
+    ctx.drawImage(logo,bx+Math.round(8*u),by+Math.round(7*u),Math.round(38*u),Math.round(38*u))
+  }
+}catch(e){}
  ctx.fillStyle='white';ctx.font=`bold ${badgeFont}px system-ui`;
  ctx.fillText(badgeText,bx+Math.round(54*u),by+Math.round(34*u),Math.max(1,badgeW-Math.round(60*u)));
  let lines=[[$('nmText').textContent,'#f3c64f','#17130a'],[$('orgText').textContent,'#167b52','#fff'],[$('contactText').textContent,'#f2f4f7','#142235']];
