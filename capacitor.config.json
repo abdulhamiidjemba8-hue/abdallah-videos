@@ -1,6 +1,6 @@
 {
   "appId": "com.ihsaantech.abdallavideos",
   "appName": "Abdalla Videos",
-  "webDir": "."
+  "webDir": "www"
   "bundledWebRuntime": false
 }
