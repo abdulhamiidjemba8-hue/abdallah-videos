@@ -10,6 +10,7 @@ on:
       - "libs/**"
       - "logo.png"
       - "manifest.webmanifest"
+      - "sw.js"
       - "capacitor.config.json"
       - ".github/workflows/android.yml"
 
@@ -23,6 +24,7 @@ concurrency:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -54,26 +56,34 @@ jobs:
 
       - name: Install Capacitor and prepare app
         run: |
-          # DO NOT run npm init -y - it wipes package.json
+          npm init -y
           npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @ffmpeg/ffmpeg@0.12.10 @ffmpeg/core@0.12.10
 
-          rm -rf www
           mkdir -p www/libs/ffmpeg www/libs/ffmpeg-core
           cp -R node_modules/@ffmpeg/ffmpeg/dist/esm/. www/libs/ffmpeg/
           cp node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.js www/libs/ffmpeg-core/
           cp node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm www/libs/ffmpeg-core/
 
-          # Copy NEW files to www - this is what APK uses
+          mkdir -p www
           cp index.html www/index.html
-          for file in logo.png manifest.webmanifest; do
-            if [ -f "$file" ]; then cp "$file" www/; fi
-          done
-          # DO NOT copy sw.js - it caches OLD version
 
-          # Only add android platform if it does not exist yet
-          if [ ! -d android ]; then
-            npx cap add android
+          for file in logo.png manifest.webmanifest sw.js; do
+            if [ -f "$file" ]; then
+              cp "$file" www/
+            fi
+          done
+
+          if [ ! -f capacitor.config.json ]; then
+            cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.ihsaantech.abdallavideos",
+            "appName": "Abdalla Videos",
+            "webDir": "www"
+          }
+          EOF
           fi
+
+          npx cap add android
           npx cap sync android
 
       - name: Build debug APK
