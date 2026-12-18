@@ -581,31 +581,19 @@ async function exportVideo(){
     const sizeMB=(finalBlob.size/1024/1024).toFixed(2);
     const filename=`Abdalla-Videos-${platform}-${width}x${height}.mp4`;
     const videoFile=new File([finalBlob],filename,{type:'video/mp4'});
-    $('status').textContent=`MP4 ready: ${sizeMB} MB. Choose where to share or save.`;
-    if(navigator.canShare&&navigator.canShare({files:[videoFile]})){
-     try{
-      await navigator.share({files:[videoFile],title:'Abdalla Videos'});
-      $('status').textContent=`Shared successfully: ${sizeMB} MB`;
-      return;
-     }catch(shareError){
-      if(shareError.name==='AbortError')$('status').textContent='Share cancelled. Saving MP4 instead.';
-      else console.warn('Share failed; downloading instead:',shareError);
-     }
-    }
-        // APK FIX: WebView cannot download blob: files.
-    // So we keep the file and show a real SAVE button.
+
+    // APK FIX: WebView cannot download blob: files.
+    // Show ONE button. User MUST tap it with finger.
     const url=URL.createObjectURL(finalBlob);
-    $('status').innerHTML = `MP4 ready: ${sizeMB} MB.<br><button id="realSaveBtn" class="primary" style="margin-top:8px;width:100%">⬇ TAP HERE TO SAVE MP4</button><br><small>Tap the button, then choose Save / Files / Downloads. If Share opens, choose WhatsApp / Gallery.</small>`;
+    $('status').innerHTML = `MP4 ready: ${sizeMB} MB.<br><button id="realSaveBtn" class="primary" style="margin-top:8px;width:100%">⬇ TAP HERE TO SAVE MP4</button><br><small>Tap the button, then choose Save to Files / WhatsApp / Gallery.</small>`;
     const saveBtn = $('realSaveBtn');
     saveBtn.onclick = async ()=>{
       try{
-        // 1. Try Share first - BEST for APK
         if(navigator.canShare && navigator.canShare({files:[videoFile]})){
           await navigator.share({files:[videoFile], title:'Abdalla Videos'});
           $('status').textContent=`Shared successfully: ${sizeMB} MB`;
           return;
         }
-        // 2. Try File Picker - BEST for Chrome on Android 13+
         if(window.showSaveFilePicker){
           const handle = await window.showSaveFilePicker({suggestedName:filename, types:[{description:'MP4 Video', accept:{'video/mp4':['.mp4']}}]});
           const w = await handle.createWritable();
@@ -613,16 +601,13 @@ async function exportVideo(){
           $('status').textContent=`Saved: ${sizeMB} MB`;
           return;
         }
-        // 3. Last try - normal download
         const a=document.createElement('a');
         a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
-        $('status').textContent=`If download did not start, long-press the Share button in your APK and choose Save to Files.`;
+        $('status').textContent=`If download did not start, choose Share -> Save to Files.`;
       }catch(e){
         if(e.name!=='AbortError') $('status').textContent='Save cancelled. Tap TAP HERE TO SAVE again.';
       }
     };
-    // Auto-try share once, so you don't need to tap twice
-    saveBtn.click();
    }catch(err){
     console.error(err);$('status').textContent='Export failed: '+(err.message||err);alert(err.message||'Export failed.');
    }finally{
