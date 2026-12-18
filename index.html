@@ -668,7 +668,7 @@ renderList();drawFrame();
 <script>
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  window.addEventListener('load',()=>{
-  navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Offline setup could not be registered:',err));
+  // navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Offline setup could not be registered:',err));
  });
 }
 </script>
