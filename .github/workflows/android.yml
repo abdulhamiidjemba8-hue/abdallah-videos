@@ -51,6 +51,23 @@ jobs:
             if [ -f "$file" ]; then cp "$file" www/; fi
           done
 
+          echo "=== CHECK FILES ==="
+          ls -la
+          cat capacitor.config.json || echo "NO CONFIG FILE FOUND"
+
+          # Always write correct config - fixes Missing appId forever
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.ihsaantech.abdallavideos",
+            "appName": "Abdalla Videos",
+            "webDir": "www",
+            "bundledWebRuntime": false
+          }
+          EOF
+
+          echo "=== CONFIG NOW ==="
+          cat capacitor.config.json
+
           if [ ! -d android ]; then
             npx cap add android
           fi
